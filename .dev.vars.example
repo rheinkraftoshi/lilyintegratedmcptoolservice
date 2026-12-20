@@ -16,6 +16,11 @@ GITHUB_PAT_RHEINKRAFTOSHI=
 GITHUB_PAT_SEIZETHEWIND=
 
 # Optional
-# MCP_HUB_SERVERS={"my-new-server":{"url":"https://example.com/mcp"}}
+# MCP_HUB_SERVERS={"my-new-server":{"url":"https://example.com/mcp","healthUrl":"https://example.com/health"}}
 # MCP_HUB_PROXY_TOOLS=false
 # ALLOWED_REDIRECT_URIS=
+# Health pings (see MONITORING.md)
+# MCP_HUB_PING_ENABLED=false
+# MCP_HUB_PING_TIMEOUT_MS=60000
+# MCP_HUB_LOG_RETENTION_DAYS=7
+# HEALTH_URL_LILY_DATABASE_ROUTER=

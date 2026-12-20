@@ -3,6 +3,8 @@ export type ServerConfig = (
   | { url: string; headers?: Record<string, string> }
 ) & {
   description?: string;
+  /** Health endpoint the monitor pings (default: <origin>/health). */
+  healthUrl?: string;
   /** Set true (in a config file) to switch a built-in server off. */
   disabled?: boolean;
 };
