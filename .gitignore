@@ -1,0 +1,4 @@
+node_modules/
+dist/
+servers.local.json
+.env
