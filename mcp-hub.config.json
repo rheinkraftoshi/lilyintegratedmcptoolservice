@@ -1,0 +1,12 @@
+{
+  "proxyTools": true,
+  "servers": {
+    "my-new-server": {
+      "url": "https://example.onrender.com/mcp",
+      "headers": { "Authorization": "Bearer YOUR_TOKEN" },
+      "description": "Example of a remote server you add later",
+      "disabled": true
+    },
+    "lily-voice-studio": { "url": "https://lilyaivoicesrudio.onrender.com/mcp", "disabled": false }
+  }
+}
