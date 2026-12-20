@@ -15,6 +15,15 @@ One MCP server that connects to other MCP servers, unifies them behind a single 
 
 Render free instances sleep, so the first connection can take up to a minute. The hub waits (`MCP_HUB_CONNECT_TIMEOUT_MS`, default 60000) and reconnects automatically when a call finds a server down.
 
+## Check the connections
+
+```bash
+npm run build
+LILY_DATABASE_ROUTER_KEY=... npm run check
+```
+
+Prints OK or FAIL for each server with its tool names. On failure it probes the URL and explains the likely cause (401 = key missing or wrong, 404 = wrong path, 502/504 = server asleep). Keys are never printed.
+
 ## Tools exposed
 
 - `hub_list_servers`: attached servers, status, tool count
