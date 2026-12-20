@@ -11,6 +11,7 @@ npm install
 npx wrangler login
 npx wrangler deploy                                  # first deploy creates the Worker
 npx wrangler secret put MCP_HUB_TOKEN                # long random string; clients send it as Bearer
+npx wrangler secret put LILY_PUPPETEER_KEY           # same value as LILY_API_KEY on the puppeteer service
 npx wrangler secret put LILY_DATABASE_ROUTER_KEY     # same value as LILY_MCP_API_KEY on the database router
 npx wrangler secret put LILY_SANDBOX_KEY             # only if the sandbox needs a key
 ```
@@ -38,7 +39,8 @@ Add repository secrets `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers
 | Name | Type | Purpose |
 | --- | --- | --- |
 | `MCP_HUB_TOKEN` | secret | Bearer token clients must send (required) |
-| `LILY_DATABASE_ROUTER_KEY` | secret | Key for lily-database-router |
+| `LILY_PUPPETEER_KEY` | secret | Key for lily-puppeteer-chromium (its `LILY_API_KEY`) |
+| `LILY_DATABASE_ROUTER_KEY` | secret | Key for lily-database-router (its `LILY_MCP_API_KEY`) |
 | `LILY_SANDBOX_KEY` | secret | Key for lily-sandbox, if needed |
 | `MCP_HUB_SERVERS` | var | Extra servers as JSON, e.g. `{"new":{"url":"https://.../mcp"}}`; add `"disabled":true` to turn a built-in off |
 | `MCP_HUB_TIMEOUT_MS` | var | Per-request wait for downstream servers (default 55000, for Render cold starts) |

@@ -26,8 +26,10 @@ export function makeBuiltinServers(env: EnvLike): Record<string, ServerConfig> {
       url: "https://lilyaivoicesrudio.onrender.com/mcp",
       description: "LilyAi voice studio",
     },
+    // Its /mcp enforces LILY_API_KEY (Bearer or x-api-key). Set that same value here as LILY_PUPPETEER_KEY.
     "lily-puppeteer-chromium": {
-      url: "https://lilyaipuppeteerpluschromium.onrender.com/mcp",
+      url: env.LILY_PUPPETEER_URL ?? "https://lilyaipuppeteerpluschromium.onrender.com/mcp",
+      headers: bearer(env.LILY_PUPPETEER_KEY),
       description: "LilyAi Puppeteer + Chromium browser tools",
     },
     // Requires its Bearer key (LILY_MCP_API_KEY on that service) as LILY_DATABASE_ROUTER_KEY.
