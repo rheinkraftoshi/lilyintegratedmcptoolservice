@@ -5,9 +5,10 @@
 import { makeBuiltinServers, type ServerConfig } from "./builtin.js";
 import { handleOAuth, oauthConfigured, unauthorizedHeaders, verifyAccessToken } from "./oauth.js";
 import { callGithubTool, githubConfigured, githubTools } from "./github.js";
+import { callMonitorTool, monitorTools, pingAll } from "./monitor.js";
 
 type Env = Record<string, any>;
-type Remote = { url: string; headers?: Record<string, string>; description?: string };
+type Remote = { url: string; headers?: Record<string, string>; description?: string; healthUrl?: string };
 type Tool = { name: string; description?: string; inputSchema?: unknown; [k: string]: unknown };
 
 const SEP = "__";
@@ -31,7 +32,7 @@ function buildRegistry(env: Env): { servers: Record<string, Remote>; skipped: Re
     if (cfg.disabled) continue;
     if (!NAME_RE.test(name)) skipped[name] = "name must be letters, digits and '-'";
     else if (!("url" in cfg)) skipped[name] = "local command servers are not supported on Workers";
-    else servers[name] = { url: cfg.url, headers: cfg.headers, description: cfg.description };
+    else servers[name] = { url: cfg.url, headers: cfg.headers, description: cfg.description, healthUrl: cfg.healthUrl };
   }
   return { servers, skipped };
 }
@@ -240,6 +241,14 @@ async function callHubTool(name: string, args: Record<string, any>, env: Env): P
       );
       return json(rows);
     }
+    case "hub_health":
+    case "hub_logs":
+    case "hub_ping_now":
+      try {
+        return json(await callMonitorTool(env, servers, name, args));
+      } catch (e) {
+        return text(e instanceof Error ? e.message : String(e), true);
+      }
     default: {
       if (name.startsWith("github_")) {
         try {
@@ -284,7 +293,7 @@ async function handle(m: any, env: Env): Promise<any | null> {
             t.tools.map((x) => ({ ...x, name: `${n}${SEP}${x.name}`, description: `[${n}] ${x.description ?? ""}`.trim() })),
           );
         }
-        return ok({ tools: [...metaTools, ...(githubConfigured(env) ? githubTools : []), ...proxied] });
+        return ok({ tools: [...metaTools, ...monitorTools, ...(githubConfigured(env) ? githubTools : []), ...proxied] });
       }
       case "tools/call": {
         const name = typeof m.params?.name === "string" ? m.params.name : "";
@@ -319,6 +328,12 @@ const rpcError = (code: number, message: string, status: number, headers: Record
   reply({ jsonrpc: "2.0", id: null, error: { code, message } }, status, headers);
 
 export default {
+  // Cron Trigger (wrangler.jsonc): ping every attached server's health endpoint and log the results.
+  async scheduled(_event: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<void> {
+    if (env.MCP_HUB_PING_ENABLED === "false") return;
+    ctx.waitUntil(pingAll(env, buildRegistry(env).servers, "cron"));
+  },
+
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === "/health") return new Response("ok");
