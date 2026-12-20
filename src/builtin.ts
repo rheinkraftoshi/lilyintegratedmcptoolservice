@@ -28,7 +28,7 @@ export const builtinServers: Record<string, ServerConfig> = {
     description: "LilyAi Puppeteer + Chromium browser tools",
   },
   "lily-database-router": {
-    url: process.env.LILY_DATABASE_ROUTER_URL ?? "https://lilydatabaserouter.onrender.com/mcp",
+    url: process.env.LILY_DATABASE_ROUTER_URL ?? "https://lilydatabaserouter.onrender.com/api/mcp",
     headers: dbRouterKey ? { Authorization: `Bearer ${dbRouterKey}` } : undefined,
     description: "LilyAi database router (credential vault and storage router)",
   },
