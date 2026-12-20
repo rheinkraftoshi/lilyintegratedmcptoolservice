@@ -8,6 +8,9 @@ One MCP server that connects to other MCP servers, unifies them behind a single 
 | --- | --- |
 | `lily-voice-studio` | https://lilyaivoicesrudio.onrender.com/mcp |
 | `lily-puppeteer-chromium` | https://lilyaipuppeteerpluschromium.onrender.com/mcp |
+| `lily-database-router` | https://lilydatabaserouter.onrender.com/mcp (needs `LILY_DATABASE_ROUTER_KEY`) |
+
+`lily-database-router` requires a Bearer key. Set `LILY_DATABASE_ROUTER_KEY` to the same value as `LILY_MCP_API_KEY` on that service. Override the URL with `LILY_DATABASE_ROUTER_URL`. Note: the lilydatabaserouter repo mounts its MCP endpoint at `/api/mcp`; if the `/mcp` URL doesn't connect, set `LILY_DATABASE_ROUTER_URL` to the `/api/mcp` one.
 
 Render free instances sleep, so the first connection can take up to a minute. The hub waits (`MCP_HUB_CONNECT_TIMEOUT_MS`, default 60000) and reconnects automatically when a call finds a server down.
 
@@ -49,6 +52,7 @@ Client config (stdio):
 Build command `npm install && npm run build`, start command `npm start`. Set:
 
 - `MCP_HUB_TOKEN`: required in HTTP mode. Clients send `Authorization: Bearer <token>`.
+- `LILY_DATABASE_ROUTER_KEY`: Bearer key for lily-database-router.
 - `PORT`: set by Render. The endpoint is `/mcp` (POST only) and `/health` is open.
 
 Without `MCP_HUB_TOKEN` the hub refuses to start in HTTP mode, because it can reach your other tools. Local `command` servers can't be added over HTTP.
