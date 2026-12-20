@@ -3,5 +3,7 @@
   "name": "lily-integrated-mcp-tool-service",
   "main": "src/worker.ts",
   "compatibility_date": "2025-09-01",
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Stores OAuth clients, codes and tokens. With no id, wrangler creates it on first deploy.
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }]
 }

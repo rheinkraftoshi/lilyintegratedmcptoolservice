@@ -2,9 +2,11 @@
 // no filesystem and no Node http server. Dependency-free: plain JSON-RPC over fetch.
 //
 // Endpoint: POST /mcp with "Authorization: Bearer <MCP_HUB_TOKEN>". GET /health is open.
-import { makeBuiltinServers, type EnvLike, type ServerConfig } from "./builtin.js";
+import { makeBuiltinServers, type ServerConfig } from "./builtin.js";
+import { handleOAuth, oauthConfigured, unauthorizedHeaders, verifyAccessToken } from "./oauth.js";
+import { callGithubTool, githubConfigured, githubTools } from "./github.js";
 
-type Env = EnvLike;
+type Env = Record<string, any>;
 type Remote = { url: string; headers?: Record<string, string>; description?: string };
 type Tool = { name: string; description?: string; inputSchema?: unknown; [k: string]: unknown };
 
@@ -239,6 +241,13 @@ async function callHubTool(name: string, args: Record<string, any>, env: Env): P
       return json(rows);
     }
     default: {
+      if (name.startsWith("github_")) {
+        try {
+          return json(await callGithubTool(env, name, args));
+        } catch (e) {
+          return text(e instanceof Error ? e.message : String(e), true);
+        }
+      }
       const i = name.indexOf(SEP);
       if (i > 0) return await callDownstream(name.slice(0, i), name.slice(i + SEP.length), args);
       return text(`Unknown tool "${name}"`, true);
@@ -275,7 +284,7 @@ async function handle(m: any, env: Env): Promise<any | null> {
             t.tools.map((x) => ({ ...x, name: `${n}${SEP}${x.name}`, description: `[${n}] ${x.description ?? ""}`.trim() })),
           );
         }
-        return ok({ tools: [...metaTools, ...proxied] });
+        return ok({ tools: [...metaTools, ...(githubConfigured(env) ? githubTools : []), ...proxied] });
       }
       case "tools/call": {
         const name = typeof m.params?.name === "string" ? m.params.name : "";
@@ -304,19 +313,30 @@ async function tokenOk(header: string | null, expected: string): Promise<boolean
   return diff === 0;
 }
 
-const reply = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-const rpcError = (code: number, message: string, status: number) =>
-  reply({ jsonrpc: "2.0", id: null, error: { code, message } }, status);
+const reply = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+const rpcError = (code: number, message: string, status: number, headers: Record<string, string> = {}) =>
+  reply({ jsonrpc: "2.0", id: null, error: { code, message } }, status, headers);
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === "/health") return new Response("ok");
+
+    const oauth = await handleOAuth(req, env); // /.well-known/*, /register, /authorize, /callback, /token
+    if (oauth) return oauth;
+
     if (url.pathname !== "/mcp") return new Response("Not found", { status: 404 });
 
-    if (!env.MCP_HUB_TOKEN) return rpcError(-32001, "Hub is sealed: MCP_HUB_TOKEN is not set", 503);
-    if (!(await tokenOk(req.headers.get("authorization"), env.MCP_HUB_TOKEN))) return rpcError(-32001, "Unauthorized", 401);
+    if (!env.MCP_HUB_TOKEN && !oauthConfigured(env)) {
+      return rpcError(-32001, "Hub is sealed: set MCP_HUB_TOKEN and/or configure OAuth", 503);
+    }
+    // Accept the static token (scripts, tests) or an OAuth access token issued after GitHub sign-in (Claude).
+    const authz = req.headers.get("authorization");
+    const staticOk = env.MCP_HUB_TOKEN ? await tokenOk(authz, env.MCP_HUB_TOKEN) : false;
+    if (!staticOk && !(await verifyAccessToken(env, authz))) {
+      return rpcError(-32001, "Unauthorized", 401, oauthConfigured(env) ? unauthorizedHeaders(url.origin) : {});
+    }
     if (req.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
 
     let body: unknown;
