@@ -7,9 +7,8 @@ export type ServerConfig = (
   disabled?: boolean;
 };
 
-// lily-database-router rejects requests without its Bearer key (LILY_MCP_API_KEY on that service).
-// Set the same value here as LILY_DATABASE_ROUTER_KEY. Never commit it.
-const dbRouterKey = process.env.LILY_DATABASE_ROUTER_KEY?.trim();
+// Optional Bearer keys, read from env so they are never committed.
+const bearer = (key?: string) => (key?.trim() ? { Authorization: `Bearer ${key.trim()}` } : undefined);
 
 /**
  * Built-in servers, always attached unless disabled.
@@ -27,9 +26,16 @@ export const builtinServers: Record<string, ServerConfig> = {
     url: "https://lilyaipuppeteerpluschromium.onrender.com/mcp",
     description: "LilyAi Puppeteer + Chromium browser tools",
   },
+  // Requires its Bearer key (LILY_MCP_API_KEY on that service) as LILY_DATABASE_ROUTER_KEY.
   "lily-database-router": {
     url: process.env.LILY_DATABASE_ROUTER_URL ?? "https://lilydatabaserouter.onrender.com/api/mcp",
-    headers: dbRouterKey ? { Authorization: `Bearer ${dbRouterKey}` } : undefined,
+    headers: bearer(process.env.LILY_DATABASE_ROUTER_KEY),
     description: "LilyAi database router (credential vault and storage router)",
+  },
+  // If this service needs a Bearer key, set LILY_SANDBOX_KEY.
+  "lily-sandbox": {
+    url: process.env.LILY_SANDBOX_URL ?? "https://lilyaisandbox.onrender.com/api/mcp",
+    headers: bearer(process.env.LILY_SANDBOX_KEY),
+    description: "LilyAi sandbox",
   },
 };
