@@ -4,12 +4,25 @@ One MCP server that connects to other MCP servers, unifies them behind a single 
 
 ## Built-in servers
 
-| Name | URL |
-| --- | --- |
-| `lily-voice-studio` | https://lilyaivoicesrudio.onrender.com/mcp |
-| `lily-puppeteer-chromium` | https://lilyaipuppeteerpluschromium.onrender.com/mcp |
+| Name | URL | Key env var |
+| --- | --- | --- |
+| `lily-voice-studio` | https://lilyaivoicesrudio.onrender.com/mcp | none |
+| `lily-puppeteer-chromium` | https://lilyaipuppeteerpluschromium.onrender.com/mcp | `LILY_PUPPETEER_KEY` (its `LILY_API_KEY`) |
+| `lily-database-router` | https://lilydatabaserouter.onrender.com/api/mcp | `LILY_DATABASE_ROUTER_KEY` (its `LILY_MCP_API_KEY`) |
+| `lily-sandbox` | https://lilyaisandbox.onrender.com/api/mcp | `LILY_SANDBOX_KEY` (if it needs one) |
+
+Each key must equal the key set on that service. Override a URL with `LILY_PUPPETEER_URL`, `LILY_DATABASE_ROUTER_URL` or `LILY_SANDBOX_URL`.
 
 Render free instances sleep, so the first connection can take up to a minute. The hub waits (`MCP_HUB_CONNECT_TIMEOUT_MS`, default 60000) and reconnects automatically when a call finds a server down.
+
+## Check the connections
+
+```bash
+npm run build
+LILY_PUPPETEER_KEY=... LILY_DATABASE_ROUTER_KEY=... npm run check
+```
+
+Prints OK or FAIL for each server with its tool names. On failure it probes the URL and explains the likely cause (401 = key missing or wrong, 404 = wrong path, 502/504 = server asleep). Keys are never printed.
 
 ## Tools exposed
 
@@ -49,6 +62,11 @@ Client config (stdio):
 Build command `npm install && npm run build`, start command `npm start`. Set:
 
 - `MCP_HUB_TOKEN`: required in HTTP mode. Clients send `Authorization: Bearer <token>`.
+- `LILY_PUPPETEER_KEY`, `LILY_DATABASE_ROUTER_KEY` and, if needed, `LILY_SANDBOX_KEY`.
 - `PORT`: set by Render. The endpoint is `/mcp` (POST only) and `/health` is open.
 
 Without `MCP_HUB_TOKEN` the hub refuses to start in HTTP mode, because it can reach your other tools. Local `command` servers can't be added over HTTP.
+
+### Deploy to Cloudflare Workers
+
+See [DEPLOY-CLOUDFLARE.md](DEPLOY-CLOUDFLARE.md).

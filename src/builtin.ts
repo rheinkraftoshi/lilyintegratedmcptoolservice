@@ -7,20 +7,46 @@ export type ServerConfig = (
   disabled?: boolean;
 };
 
+export type EnvLike = Record<string, string | undefined>;
+
+// Optional Bearer keys come from env so they are never committed.
+const bearer = (key?: string) => (key?.trim() ? { Authorization: `Bearer ${key.trim()}` } : undefined);
+
 /**
- * Built-in servers, always attached unless disabled.
+ * Built-in servers, always attached unless disabled. Shared by the Node hub (src/index.ts)
+ * and the Cloudflare Worker (src/worker.ts), which pass in their own env.
  *
- * To integrate a new server later, add one line here, or put it in
- * mcp-hub.config.json, or set MCP_HUB_SERVERS, or call the hub_add_server tool.
+ * To integrate a new server later, add one entry here, or put it in
+ * mcp-hub.config.json (Node), or set MCP_HUB_SERVERS (both), or call hub_add_server (Node).
  * Server names may only contain letters, digits and "-".
  */
-export const builtinServers: Record<string, ServerConfig> = {
-  "lily-voice-studio": {
-    url: "https://lilyaivoicesrudio.onrender.com/mcp",
-    description: "LilyAi voice studio",
-  },
-  "lily-puppeteer-chromium": {
-    url: "https://lilyaipuppeteerpluschromium.onrender.com/mcp",
-    description: "LilyAi Puppeteer + Chromium browser tools",
-  },
-};
+export function makeBuiltinServers(env: EnvLike): Record<string, ServerConfig> {
+  return {
+    "lily-voice-studio": {
+      url: "https://lilyaivoicesrudio.onrender.com/mcp",
+      description: "LilyAi voice studio",
+    },
+    // Its /mcp enforces LILY_API_KEY (Bearer or x-api-key). Set that same value here as LILY_PUPPETEER_KEY.
+    "lily-puppeteer-chromium": {
+      url: env.LILY_PUPPETEER_URL ?? "https://lilyaipuppeteerpluschromium.onrender.com/mcp",
+      headers: bearer(env.LILY_PUPPETEER_KEY),
+      description: "LilyAi Puppeteer + Chromium browser tools",
+    },
+    // Requires its Bearer key (LILY_MCP_API_KEY on that service) as LILY_DATABASE_ROUTER_KEY.
+    "lily-database-router": {
+      url: env.LILY_DATABASE_ROUTER_URL ?? "https://lilydatabaserouter.onrender.com/api/mcp",
+      headers: bearer(env.LILY_DATABASE_ROUTER_KEY),
+      description: "LilyAi database router (credential vault and storage router)",
+    },
+    // If this service needs a Bearer key, set LILY_SANDBOX_KEY.
+    "lily-sandbox": {
+      url: env.LILY_SANDBOX_URL ?? "https://lilyaisandbox.onrender.com/api/mcp",
+      headers: bearer(env.LILY_SANDBOX_KEY),
+      description: "LilyAi sandbox",
+    },
+  };
+}
+
+export const builtinServers: Record<string, ServerConfig> = makeBuiltinServers(
+  typeof process !== "undefined" ? (process.env as EnvLike) : {},
+);

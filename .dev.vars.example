@@ -1,0 +1,9 @@
+# Copy to .dev.vars for `npm run worker:dev`. Never commit .dev.vars.
+MCP_HUB_TOKEN=change-me-long-random-string
+LILY_PUPPETEER_KEY=
+LILY_DATABASE_ROUTER_KEY=
+LILY_SANDBOX_KEY=
+# Optional: extra servers as JSON, e.g. {"my-new-server":{"url":"https://example.com/mcp"}}
+# MCP_HUB_SERVERS=
+# Optional: hide the server__tool copies and keep only the hub_* tools
+# MCP_HUB_PROXY_TOOLS=false
