@@ -1,9 +1,9 @@
-name: Deploy to Cloudflare Workers
+name: Deploy to Cloudflare Workers (manual fallback)
 
+# Cloudflare Workers Builds already deploys main from GitHub, so this does NOT run on push.
+# To use it, add the repository secrets CLOUDFLARE_API_TOKEN (template "Edit Cloudflare Workers")
+# and CLOUDFLARE_ACCOUNT_ID, then run it from the Actions tab. Safe to delete if you don't need it.
 on:
-  push:
-    branches: [main]
-    paths: ["src/**", "wrangler.jsonc", "package.json"]
   workflow_dispatch:
 
 jobs:
