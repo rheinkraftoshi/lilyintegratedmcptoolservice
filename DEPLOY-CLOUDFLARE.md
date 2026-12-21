@@ -30,9 +30,13 @@ curl -s localhost:8787/mcp -H "Authorization: Bearer $MCP_HUB_TOKEN" -H "content
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"hub_list_servers","arguments":{}}}'
 ```
 
-## Optional: deploy from GitHub on every push to main
+## Deploying from GitHub
 
-Add repository secrets `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers") and `CLOUDFLARE_ACCOUNT_ID`. The workflow in `.github/workflows/deploy-cloudflare.yml` then runs `wrangler deploy`. Worker secrets above are set once with `wrangler secret put`; the workflow doesn't touch them.
+Cloudflare's own Git integration (Workers Builds: your Worker, Settings, Builds) deploys `main` on every push. Build command `npm run build`, deploy command `npx wrangler deploy`. Nothing else is needed.
+
+`.github/workflows/deploy-cloudflare.yml` is only a manual fallback (Actions tab, Run workflow); it does not run on push. It needs the repository secrets `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers") and `CLOUDFLARE_ACCOUNT_ID`; without them it fails with "set a CLOUDFLARE_API_TOKEN". You can delete the file if you don't need it.
+
+Worker secrets are set once with `wrangler secret put` (or type Secret in the dashboard); deploys keep them. See `MONITORING.md` if keys ever disappear.
 
 ## Variables
 
