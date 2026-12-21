@@ -4,6 +4,9 @@
   "main": "src/worker.ts",
   "compatibility_date": "2025-09-01",
   "observability": { "enabled": true },
+  // Without this, every deploy replaces plain-text variables added in the Cloudflare dashboard with what is in
+  // this file, which wipes keys that were typed in as "Text". Keys should still be type "Secret" (see MONITORING.md).
+  "keep_vars": true,
   // Stores OAuth clients, codes and tokens, and the ping history. With no id, wrangler creates it on first deploy.
   "kv_namespaces": [{ "binding": "OAUTH_KV" }],
   // Health pings every 7 minutes. Cron can't space runs exactly 7 minutes apart across the hour:

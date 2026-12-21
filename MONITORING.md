@@ -33,7 +33,7 @@ The puppeteer service has a real `/health`. The others may not; a 4xx there is s
 
 | Tool | Use |
 | --- | --- |
-| `hub_health` | Current state, uptime %, average latency, consecutive failures and last good time per server (`hours` window, default 24). Flags `stale` if pings stopped |
+| `hub_health` | Current state, uptime %, average latency, consecutive failures and last good time per server (`hours` window, default 24). Flags `stale` if pings stopped. Also lists which key names are set or missing, and whether a key was lost after a deploy |
 | `hub_logs` | Ping lines, newest first. Filters: `server`, `state` (`down` for failures only), `hours`, `limit` |
 | `hub_ping_now` | Ping everything immediately (also wakes sleeping servers) and log it |
 
@@ -47,6 +47,23 @@ The puppeteer service has a real `/health`. The others may not; a 4xx there is s
 | `MCP_HUB_LOG_RETENTION_DAYS` | 7 | How long history is kept |
 
 To change the interval edit `crons` in `wrangler.jsonc` (for example `*/5 * * * *`) and redeploy.
+
+## Keys disappear after a deploy
+
+Cloudflare treats `wrangler.jsonc` as the source of truth for **variables**. A plain-text variable (type "Text") typed into the
+dashboard is replaced on the next deploy, so it looks like your keys get wiped. Secrets are different: a secret set with
+`wrangler secret put` (or added in the dashboard with type **Secret**) is kept across deploys. Two things to know:
+
+- `wrangler.jsonc` now has `"keep_vars": true`, so variables added in the dashboard survive deploys.
+- Add every key as a **Secret**, not as Text. In the dashboard: your Worker, Settings, Variables and Secrets, Add, Type: Secret.
+  Or run `npx wrangler secret put NAME` for each one. A variable and a secret must not share a name: deploying a variable with
+  the same name as an existing secret deletes the secret.
+- Keys entered under Build settings (build variables) are only for the build, not for the running Worker. Put them under Variables and Secrets.
+
+The monitor also watches for this. On every ping it compares which key **names** are set with the last run (values are never
+stored or logged). If a key vanished you get an `mcp_config_lost` error line in Workers Logs within 7 minutes, and `hub_health`
+shows `config.last_lost` (with `restored: true` once it is back) and `config.keys_missing`. A key that is not set at all is logged
+as `mcp_config_missing`.
 
 ## Limits
 

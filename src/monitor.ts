@@ -11,6 +11,7 @@
 type Env = Record<string, any>;
 
 interface MonitorKV {
+  get(key: string): Promise<string | null>;
   put(key: string, value: string, opts?: { expirationTtl?: number; metadata?: unknown }): Promise<void>;
   list(opts: { prefix?: string; limit?: number; cursor?: string }): Promise<{
     keys: { name: string; metadata?: unknown }[];
@@ -47,6 +48,37 @@ const keyFor = (ms: number) => PREFIX + String(MAX_TS - ms).padStart(13, "0");
 export function healthUrlFor(env: Env, name: string, cfg: PingServer): string {
   const envKey = "HEALTH_URL_" + name.toUpperCase().replace(/[^A-Z0-9]/g, "_");
   return cfg.healthUrl || env[envKey] || new URL("/health", cfg.url).toString();
+}
+
+// ---------- key tracking: detect keys that vanish after a deploy ----------
+// Only key NAMES are ever stored or logged, never values.
+const EXPECTED_KEYS = ["MCP_HUB_TOKEN", "LILY_PUPPETEER_KEY", "LILY_DATABASE_ROUTER_KEY", "GITHUB_OAUTH_CLIENT_ID", "GITHUB_OAUTH_CLIENT_SECRET", "ALLOWED_GITHUB_USERS"];
+const KEY_NAME = /^(MCP_HUB_TOKEN|LILY_[A-Z0-9_]+_KEY|GITHUB_OAUTH_CLIENT_(ID|SECRET)|GITHUB_PAT(_[A-Z0-9_]+)?|ALLOWED_GITHUB_USERS)$/;
+
+export function configStatus(env: Env): { present: string[]; missing: string[] } {
+  const present = Object.keys(env)
+    .filter((k) => KEY_NAME.test(k) && typeof env[k] === "string" && env[k].trim() !== "")
+    .sort();
+  const missing = EXPECTED_KEYS.filter((k) => !present.includes(k));
+  if (!present.some((k) => k.startsWith("GITHUB_PAT"))) missing.push("GITHUB_PAT_<OWNER>");
+  return { present, missing };
+}
+
+async function trackConfig(kv: MonitorKV, env: Env): Promise<void> {
+  const { present, missing } = configStatus(env);
+  if (missing.length) console.warn(JSON.stringify({ event: "mcp_config_missing", missing }));
+  const prevRaw = await kv.get("config:names");
+  const prev = prevRaw ? (JSON.parse(prevRaw) as { t: string; names: string[] }) : null;
+  if (prev && JSON.stringify(prev.names) === JSON.stringify(present)) return; // unchanged: no write
+  const now = new Date().toISOString();
+  const lost = prev ? prev.names.filter((n) => !present.includes(n)) : [];
+  const gained = prev ? present.filter((n) => !prev.names.includes(n)) : [];
+  if (lost.length) {
+    console.error(JSON.stringify({ event: "mcp_config_lost", lost, last_seen: prev!.t }));
+    await kv.put("config:lost", JSON.stringify({ t: now, lost, last_seen: prev!.t }));
+  }
+  if (gained.length) console.log(JSON.stringify({ event: "mcp_config_added", gained }));
+  await kv.put("config:names", JSON.stringify({ t: now, names: present }));
 }
 
 async function pingOne(env: Env, name: string, cfg: PingServer): Promise<PingResult> {
@@ -135,6 +167,7 @@ export async function pingAll(env: Env, servers: Record<string, PingServer>, tri
     await kv
       .put(keyFor(Date.now()), JSON.stringify({ ...entry, results }), { expirationTtl: Math.max(60, days * 86_400), metadata: toMeta(entry) })
       .catch((e) => console.error(JSON.stringify({ event: "mcp_log_write_failed", error: String(e) })));
+    await trackConfig(kv, env).catch((e) => console.error(JSON.stringify({ event: "mcp_config_track_failed", error: String(e) })));
   }
   return entry;
 }
@@ -143,6 +176,9 @@ export async function getHealth(env: Env, servers: Record<string, PingServer>, h
   const kv = kvOf(env);
   if (!kv) throw new Error("History needs the OAUTH_KV namespace (wrangler.jsonc binds it automatically on deploy)");
   const history = await readHistory(kv, 1000);
+  const cfg = configStatus(env);
+  const lostRaw = await kv.get("config:lost").catch(() => null);
+  const lostRec = lostRaw ? (JSON.parse(lostRaw) as { t: string; lost: string[]; last_seen: string }) : null;
   const cutoff = Date.now() - Math.max(1, hours) * 3_600_000;
   const window = history.filter((e) => Date.parse(e.t) >= cutoff);
   const newest = history[0];
@@ -178,6 +214,12 @@ export async function getHealth(env: Env, servers: Record<string, PingServer>, h
     last_run: newest?.t ?? null,
     minutes_since_last_run: ageMin,
     stale: ageMin === null ? true : ageMin > STALE_AFTER_MIN,
+    config: {
+      keys_present: cfg.present,
+      keys_missing: cfg.missing,
+      // set when a key that used to exist disappeared (typically right after a deploy)
+      last_lost: lostRec ? { ...lostRec, restored: lostRec.lost.every((n) => cfg.present.includes(n)) } : null,
+    },
     stale_hint: ageMin === null || ageMin > STALE_AFTER_MIN ? "No recent ping: check that the Cron Trigger is deployed (wrangler.jsonc triggers.crons) or call hub_ping_now." : undefined,
     servers: rows,
   };
@@ -205,7 +247,7 @@ export async function getLogs(env: Env, args: Record<string, any>) {
 export const monitorTools = [
   {
     name: "hub_health",
-    description: "Health of every attached MCP server from the 7-minute pings: current state, uptime %, average latency, consecutive failures, last good time. Flags `stale` when pings have stopped.",
+    description: "Health of every attached MCP server from the 7-minute pings: current state, uptime %, average latency, consecutive failures, last good time. Also lists which key NAMES are set or missing and whether any key was lost after a deploy. Flags `stale` when pings have stopped.",
     inputSchema: { type: "object", properties: { hours: { type: "integer", description: "Window for uptime/latency (default 24)" } } },
   },
   {
