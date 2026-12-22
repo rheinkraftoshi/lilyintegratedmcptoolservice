@@ -17,7 +17,7 @@ The health URL is `<origin>/health` by default. Change it per server with `healt
 `HEALTH_URL_LILY_DATABASE_ROUTER=https://lilydatabaserouter.onrender.com/api/mcp-status`.
 A server's key is only sent to its own host, never to a different `healthUrl` host.
 
-The puppeteer service has a real `/health`. The others may not; a 4xx there is still recorded as `reachable`.
+The puppeteer service has a real `/health`, and the sandbox is pinged at `/api/health` by default. The others may not; a 4xx there is still recorded as `reachable`.
 
 ## Logs
 
