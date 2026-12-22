@@ -23,6 +23,12 @@ const bearer = (key?: string) => (key?.trim() ? { Authorization: `Bearer ${key.t
  * Server names may only contain letters, digits and "-".
  */
 export function makeBuiltinServers(env: EnvLike): Record<string, ServerConfig> {
+  const sandboxUrl = env.LILY_SANDBOX_URL ?? "https://lilyaisandbox.onrender.com/api/mcp";
+  // The sandbox serves its health check at /api/health, not the default <origin>/health.
+  const sandboxHealthUrl =
+    env.HEALTH_URL_LILY_SANDBOX ||
+    (/\/api\/mcp\/?$/.test(sandboxUrl) ? sandboxUrl.replace(/\/api\/mcp\/?$/, "/api/health") : undefined);
+
   return {
     "lily-voice-studio": {
       url: "https://lilyaivoicesrudio.onrender.com/mcp",
@@ -42,7 +48,8 @@ export function makeBuiltinServers(env: EnvLike): Record<string, ServerConfig> {
     },
     // If this service needs a Bearer key, set LILY_SANDBOX_KEY.
     "lily-sandbox": {
-      url: env.LILY_SANDBOX_URL ?? "https://lilyaisandbox.onrender.com/api/mcp",
+      url: sandboxUrl,
+      healthUrl: sandboxHealthUrl,
       headers: bearer(env.LILY_SANDBOX_KEY),
       description: "LilyAi sandbox",
     },
