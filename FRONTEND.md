@@ -14,6 +14,10 @@ Open your Worker URL (`https://<worker>.workers.dev/`). Tap the gear icon at the
 
 The site calls `/mcp` on the same origin with the `MCP_HUB_TOKEN` secret. Paste it once on the Config page (or on the Monitor / LilyAi page when asked). It stays in this browser (forgotten when the tab closes unless you tick "Remember").
 
+## Model
+
+The model is `auto` by default: with only an API key set, LilyAi reads the provider's `/models` list and picks a chat model (the provider's own `auto` router if it has one, otherwise a light model such as a "mini" or "flash"). If the provider rejects it, the next one is tried. Type a model name in Config to fix it.
+
 ## LilyAi without a model
 
 Slash commands work with no model: `/health`, `/servers`, `/tools [word]`, `/logs [server] [up|reachable|down]`, `/ping`.

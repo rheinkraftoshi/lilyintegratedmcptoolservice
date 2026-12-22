@@ -1,6 +1,7 @@
 import { callTool, listTools, AuthError } from "./api.js";
 import { h, pretty } from "./ui.js";
 import { loadSettings } from "./settings.js";
+import { isAuto, fetchModels } from "./model.js";
 
 const MAX_STEPS = 8;
 const CLIP = 12_000;
@@ -21,10 +22,13 @@ const clip = (v) => {
 
 export function assistantPage(root, { rerender }) {
   const cfg = loadSettings();
-  const ready = Boolean(cfg.apiKey && cfg.model && cfg.baseUrl);
+  const ready = Boolean(cfg.apiKey && cfg.baseUrl);
+  const auto = isAuto(cfg.model);
+  let candidates = auto ? null : [cfg.model];
   const history = [];
   let tools = null;
   let busy = false;
+  let announced = null;
 
   const log = h("div", { class: "log", role: "log", "aria-live": "polite" });
   const input = h("textarea", { rows: 1, placeholder: ready ? "Ask LilyAi about the hub…" : "Type /help, or add a model in Config", "aria-label": "Message" });
@@ -37,7 +41,7 @@ export function assistantPage(root, { rerender }) {
     chips, log, h("div", { class: "composer" }, input, send)));
 
   const add = (cls, ...kids) => { const el = h("div", { class: cls }, ...kids); log.append(el); log.scrollTop = log.scrollHeight; return el; };
-  const hello = () => add("msg sys", ready ? `Model: ${cfg.model}. I can read hub status and, with your OK, make changes.` : "No model configured, so only slash commands work: /health /servers /tools [word] /logs [server] [up|reachable|down] /ping");
+  const hello = () => add("msg sys", ready ? `Model: ${auto ? "auto" : cfg.model}. I can read hub status and, with your OK, make changes.` : "No model configured, so only slash commands work: /health /servers /tools [word] /logs [server] [up|reachable|down] /ping");
   hello();
 
   function toolCard(name, args, result, denied) {
@@ -82,14 +86,23 @@ export function assistantPage(root, { rerender }) {
       }));
     }
     const base = cfg.baseUrl.replace(/\/+$/, "").replace(/\/chat\/completions$/, "");
-    const res = await fetch(`${base}/chat/completions`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${cfg.apiKey}` },
-      body: JSON.stringify({ model: cfg.model, messages: [{ role: "system", content: SYSTEM + (cfg.system ? `\n\n${cfg.system}` : "") }, ...messages], tools, tool_choice: "auto" }),
-      signal: AbortSignal.timeout(120_000),
-    });
-    const body = await res.json().catch(() => ({}));
+    candidates ??= await fetchModels(base, cfg.apiKey);
+    let res, body;
+    // In auto mode, a model the provider rejects for chat is dropped and the next one tried (3 tries).
+    for (let attempt = 1; ; attempt++) {
+      res = await fetch(`${base}/chat/completions`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${cfg.apiKey}` },
+        body: JSON.stringify({ model: candidates[0], messages: [{ role: "system", content: SYSTEM + (cfg.system ? `\n\n${cfg.system}` : "") }, ...messages], tools, tool_choice: "auto" }),
+        signal: AbortSignal.timeout(120_000),
+      });
+      body = await res.json().catch(() => ({}));
+      const rejected = [400, 403, 404].includes(res.status) && /model|tool|function/i.test(body?.error?.message ?? "");
+      if (!auto || !rejected || attempt >= 3 || candidates.length < 2) break;
+      candidates.shift();
+    }
     if (!res.ok) throw new Error(body?.error?.message || `Model provider answered HTTP ${res.status}`);
+    if (auto && announced !== candidates[0]) add("msg sys", `Auto picked ${(announced = candidates[0])}.`);
     const m = body.choices?.[0]?.message;
     if (!m) throw new Error("The model returned no message");
     return m;
