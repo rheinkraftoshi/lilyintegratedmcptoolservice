@@ -4,6 +4,9 @@
   "main": "src/worker.ts",
   "compatibility_date": "2025-09-01",
   "observability": { "enabled": true },
+  // The website in frontend/ is served from the same Worker. Files are matched first; /mcp, /health and the
+  // OAuth routes are not files, so they still reach src/worker.ts. Security headers: frontend/_headers.
+  "assets": { "directory": "./frontend" },
   // Without this, every deploy replaces plain-text variables added in the Cloudflare dashboard with what is in
   // this file, which wipes keys that were typed in as "Text". Keys should still be type "Secret" (see MONITORING.md).
   "keep_vars": true,
