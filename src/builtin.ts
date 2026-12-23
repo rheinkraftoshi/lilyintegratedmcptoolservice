@@ -30,10 +30,10 @@ export function makeBuiltinServers(env: EnvLike): Record<string, ServerConfig> {
     (/\/api\/mcp\/?$/.test(sandboxUrl) ? sandboxUrl.replace(/\/api\/mcp\/?$/, "/api/health") : undefined);
 
   return {
-    // Its /mcp enforces STUDIO_API_KEY as a Bearer token. Set that same value here as LILY_VOICESTUDIO_KEY.
+    // Its /mcp enforces STUDIO_API_KEY as a Bearer token. Set that same value here as LILY_VOICE_STUDIO_KEY.
     "lily-voice-studio": {
-      url: env.LILY_VOICESTUDIO_URL ?? "https://lilyaivoicesrudio.onrender.com/mcp",
-      headers: bearer(env.LILY_VOICESTUDIO_KEY),
+      url: env.LILY_VOICE_STUDIO_URL ?? env.LILY_VOICESTUDIO_URL ?? "https://lilyaivoicesrudio.onrender.com/mcp",
+      headers: bearer(env.LILY_VOICE_STUDIO_KEY ?? env.LILY_VOICESTUDIO_KEY),
       description: "LilyAi voice studio",
     },
     // Its /mcp enforces LILY_API_KEY (Bearer or x-api-key). Set that same value here as LILY_PUPPETEER_KEY.
