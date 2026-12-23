@@ -5,7 +5,7 @@ import { loadSettings, saveSettings, DEFAULTS } from "./settings.js";
 
 const CF_VARS = [
   ["MCP_HUB_TOKEN", "Secret", "Token for this site and for scripts."],
-  ["LILY_PUPPETEER_KEY / LILY_DATABASE_ROUTER_KEY / LILY_SANDBOX_KEY", "Secret", "Keys the hub sends to each attached server."],
+  ["LILY_VOICESTUDIO_KEY / LILY_PUPPETEER_KEY / LILY_DATABASE_ROUTER_KEY / LILY_SANDBOX_KEY", "Secret", "Keys the hub sends to each attached server."],
   ["GITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET", "Secret", "GitHub sign-in used by the Claude connector."],
   ["ALLOWED_GITHUB_USERS", "Secret or Text", "GitHub logins allowed to sign in."],
   ["GITHUB_PAT_<OWNER>", "Secret", "One fine-grained token per GitHub account, e.g. GITHUB_PAT_RHEINKRAFTOSHI."],

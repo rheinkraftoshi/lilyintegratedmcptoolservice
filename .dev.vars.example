@@ -2,6 +2,7 @@
 MCP_HUB_TOKEN=change-me-long-random-string
 
 # Downstream server keys
+LILY_VOICESTUDIO_KEY=
 LILY_PUPPETEER_KEY=
 LILY_DATABASE_ROUTER_KEY=
 LILY_SANDBOX_KEY=
